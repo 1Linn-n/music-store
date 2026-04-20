@@ -91,6 +91,51 @@ func (s *Service) UpdateProduct(ctx context.Context, p *Product) error {
 	return nil
 }
 
+// AppendImage добавляет URL в массив картинок товара и переиндексирует его.
+func (s *Service) AppendImage(ctx context.Context, id uuid.UUID, url string) ([]string, error) {
+	urls, err := s.repo.AppendImage(ctx, id, url)
+	if err != nil {
+		return nil, err
+	}
+	s.reindexSilently(ctx, id)
+	return urls, nil
+}
+
+// ReplaceImages заменяет массив целиком (нужно для reorder).
+func (s *Service) ReplaceImages(ctx context.Context, id uuid.UUID, urls []string) ([]string, error) {
+	out, err := s.repo.ReplaceImages(ctx, id, urls)
+	if err != nil {
+		return nil, err
+	}
+	s.reindexSilently(ctx, id)
+	return out, nil
+}
+
+// RemoveImage убирает URL из массива картинок.
+func (s *Service) RemoveImage(ctx context.Context, id uuid.UUID, url string) ([]string, error) {
+	out, err := s.repo.RemoveImage(ctx, id, url)
+	if err != nil {
+		return nil, err
+	}
+	s.reindexSilently(ctx, id)
+	return out, nil
+}
+
+// reindexSilently подтягивает товар заново и пушит в ES, глотая ошибку.
+// Используется после манипуляций с image_urls, чтобы ES не отставал от PG.
+func (s *Service) reindexSilently(ctx context.Context, id uuid.UUID) {
+	if s.es == nil {
+		return
+	}
+	p, err := s.repo.GetProduct(ctx, id)
+	if err != nil {
+		return
+	}
+	if err := s.es.IndexProduct(ctx, p); err != nil {
+		log.Warn().Err(err).Str("product_id", id.String()).Msg("es reindex failed")
+	}
+}
+
 func (s *Service) DeleteProduct(ctx context.Context, id uuid.UUID) error {
 	if err := s.repo.DeleteProduct(ctx, id); err != nil {
 		return err

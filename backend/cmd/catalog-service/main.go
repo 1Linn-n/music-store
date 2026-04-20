@@ -14,6 +14,7 @@ import (
 	"github.com/musicstore/backend/internal/database"
 	"github.com/musicstore/backend/internal/httpserver"
 	"github.com/musicstore/backend/internal/logger"
+	"github.com/musicstore/backend/internal/storage"
 	"github.com/rs/zerolog/log"
 )
 
@@ -47,8 +48,24 @@ func main() {
 		log.Warn().Err(err).Msg("bootstrap es index failed")
 	}
 
+	var st *storage.Client
+	if cfg.MinioEndpoint != "" {
+		st, err = storage.New(ctx, storage.Config{
+			Endpoint:  cfg.MinioEndpoint,
+			AccessKey: cfg.MinioAccessKey,
+			SecretKey: cfg.MinioSecretKey,
+			UseSSL:    cfg.MinioUseSSL,
+			Bucket:    cfg.ProductPhotoBucket,
+			PublicURL: cfg.MinioPublicURL,
+		})
+		if err != nil {
+			log.Warn().Err(err).Msg("minio not available; product image upload disabled")
+			st = nil
+		}
+	}
+
 	jwt := auth.NewJWTManager(cfg.JWTSecret, cfg.JWTAccessTTL, cfg.JWTRefreshTTL, serviceName)
-	handlers := catalog.NewHandlers(svc, jwt)
+	handlers := catalog.NewHandlers(svc, jwt, st)
 
 	r := httpserver.New(serviceName)
 	handlers.Register(r)

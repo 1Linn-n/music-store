@@ -1,5 +1,5 @@
 // Package storage — тонкий клиент к MinIO (S3) для загрузки файлов.
-// Используется review-service для фото отзывов.
+// Используется review-service для фото отзывов и catalog-service для картинок товаров.
 package storage
 
 import (
@@ -85,4 +85,30 @@ func (c *Client) Upload(ctx context.Context, key string, r io.Reader, size int64
 	}
 	u, _ := url.JoinPath(c.publicURL, c.bucket, key)
 	return u, nil
+}
+
+// DeleteByURL удаляет объект в bucket по ранее выданному публичному URL.
+// URL должен принадлежать этому клиенту (тот же publicURL и bucket),
+// иначе возвращается ошибка — защита от произвольных ссылок.
+func (c *Client) DeleteByURL(ctx context.Context, publicURL string) error {
+	prefix := c.publicURL + "/" + c.bucket + "/"
+	if !strings.HasPrefix(publicURL, prefix) {
+		return fmt.Errorf("storage: url %q does not belong to bucket %q", publicURL, c.bucket)
+	}
+	key := strings.TrimPrefix(publicURL, prefix)
+	if key == "" {
+		return fmt.Errorf("storage: empty key")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	if err := c.mc.RemoveObject(ctx, c.bucket, key, minio.RemoveObjectOptions{}); err != nil {
+		return fmt.Errorf("storage: remove object: %w", err)
+	}
+	return nil
+}
+
+// PublicURL возвращает базовый URL для объектов в этом bucket-е.
+// Используется админкой, чтобы валидировать, что URL картинок действительно «наши».
+func (c *Client) PublicURL() string {
+	return c.publicURL + "/" + c.bucket + "/"
 }

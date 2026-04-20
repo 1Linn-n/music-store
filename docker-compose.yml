@@ -100,7 +100,9 @@ services:
       mc alias set local http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD;
       mc mb --ignore-existing local/review-photos;
       mc anonymous set download local/review-photos;
-      echo 'minio bucket review-photos ready';
+      mc mb --ignore-existing local/product-photos;
+      mc anonymous set download local/product-photos;
+      echo 'minio buckets review-photos and product-photos ready';
       "
     networks: [msnet]
     restart: "no"
@@ -190,6 +192,9 @@ services:
       MINIO_ENDPOINT: minio:9000
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      MINIO_USE_SSL: "false"
+      MINIO_PUBLIC_URL: ${MINIO_PUBLIC_URL:-http://localhost:9000}
+      PRODUCT_PHOTO_BUCKET: product-photos
       JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
       LOG_LEVEL: debug
     depends_on:

@@ -246,6 +246,60 @@ func (r *Repository) DeleteProduct(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
+// AppendImage добавляет URL в конец image_urls и возвращает актуальный массив.
+func (r *Repository) AppendImage(ctx context.Context, id uuid.UUID, url string) ([]string, error) {
+	var out []string
+	err := r.pool.QueryRow(ctx, `
+		UPDATE products
+		SET image_urls = array_append(image_urls, $2), updated_at = NOW()
+		WHERE id = $1
+		RETURNING image_urls`, id, url).Scan(&out)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrProductNotFound
+		}
+		return nil, err
+	}
+	return out, nil
+}
+
+// ReplaceImages заменяет массив image_urls целиком и возвращает его.
+func (r *Repository) ReplaceImages(ctx context.Context, id uuid.UUID, urls []string) ([]string, error) {
+	if urls == nil {
+		urls = []string{}
+	}
+	var out []string
+	err := r.pool.QueryRow(ctx, `
+		UPDATE products
+		SET image_urls = $2, updated_at = NOW()
+		WHERE id = $1
+		RETURNING image_urls`, id, urls).Scan(&out)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrProductNotFound
+		}
+		return nil, err
+	}
+	return out, nil
+}
+
+// RemoveImage вычищает URL из массива image_urls, возвращает актуальный массив.
+func (r *Repository) RemoveImage(ctx context.Context, id uuid.UUID, url string) ([]string, error) {
+	var out []string
+	err := r.pool.QueryRow(ctx, `
+		UPDATE products
+		SET image_urls = array_remove(image_urls, $2), updated_at = NOW()
+		WHERE id = $1
+		RETURNING image_urls`, id, url).Scan(&out)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrProductNotFound
+		}
+		return nil, err
+	}
+	return out, nil
+}
+
 // DecrementStock атомарно уменьшает остаток. Возвращает ошибку, если не хватает.
 // Используется order-service при оформлении заказа.
 func (r *Repository) DecrementStock(ctx context.Context, id uuid.UUID, qty int) error {
