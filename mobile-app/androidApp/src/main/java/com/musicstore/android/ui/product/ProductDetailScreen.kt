@@ -10,10 +10,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.graphics.Color
+import com.musicstore.shared.model.Review
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,7 +56,7 @@ fun ProductDetailScreen(
                 title = { Text(state.product?.name ?: "Товар") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Назад")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
                     }
                 },
             )
@@ -89,6 +95,16 @@ fun ProductDetailScreen(
                     if (p.brand.isNotBlank()) {
                         Text(p.brand, style = MaterialTheme.typography.titleMedium)
                     }
+                    if (p.reviews_count > 0) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Star, contentDescription = null, tint = Color(0xFFFFC107))
+                            Spacer(Modifier.height(0.dp))
+                            Text(
+                                " ${"%.1f".format(p.rating)} · ${p.reviews_count} отзывов",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
                     Text("${p.price} ₽", style = MaterialTheme.typography.headlineMedium)
                     Text("Остаток: ${p.stock} шт.", style = MaterialTheme.typography.bodyMedium)
                     Text("SKU: ${p.sku}", style = MaterialTheme.typography.bodySmall)
@@ -112,6 +128,59 @@ fun ProductDetailScreen(
                     }
                     state.addedMessage?.let {
                         Text(it, color = MaterialTheme.colorScheme.primary)
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    Text("Отзывы (${state.reviews.size})", style = MaterialTheme.typography.titleMedium)
+                    if (state.reviewsLoading) {
+                        CircularProgressIndicator(strokeWidth = 2.dp)
+                    } else if (state.reviews.isEmpty()) {
+                        Text(
+                            "Отзывов пока нет",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.Gray,
+                        )
+                    } else {
+                        state.reviews.forEach { ReviewCard(it) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReviewCard(r: Review) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                repeat(r.rating) {
+                    Icon(
+                        Icons.Filled.Star,
+                        contentDescription = null,
+                        tint = Color(0xFFFFC107),
+                        modifier = Modifier.height(16.dp),
+                    )
+                }
+                Text(
+                    "  ${r.author_name.ifBlank { "Покупатель" }}",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(start = 6.dp),
+                )
+            }
+            if (r.text.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(r.text, style = MaterialTheme.typography.bodyMedium)
+            }
+            if (r.photo_urls.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    r.photo_urls.forEach { url ->
+                        AsyncImage(
+                            model = url,
+                            contentDescription = null,
+                            modifier = Modifier.height(64.dp),
+                        )
                     }
                 }
             }

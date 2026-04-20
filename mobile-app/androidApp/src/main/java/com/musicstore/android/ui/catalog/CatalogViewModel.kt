@@ -7,6 +7,7 @@ import com.musicstore.shared.auth.AuthSession
 import com.musicstore.shared.model.Category
 import com.musicstore.shared.model.Product
 import com.musicstore.shared.repository.CatalogRepository
+import com.musicstore.shared.repository.NotificationRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,11 +23,13 @@ data class CatalogUiState(
     val query: String = "",
     val loading: Boolean = false,
     val error: String? = null,
+    val unreadCount: Int = 0,
 )
 
 class CatalogViewModel(
     private val catalogRepo: CatalogRepository,
     private val authSession: AuthSession,
+    private val notificationRepo: NotificationRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CatalogUiState(loading = true))
@@ -36,6 +39,14 @@ class CatalogViewModel(
 
     init {
         load()
+        refreshUnread()
+    }
+
+    fun refreshUnread() {
+        viewModelScope.launch {
+            runCatching { notificationRepo.unreadCount() }
+                .onSuccess { n -> _state.update { it.copy(unreadCount = n) } }
+        }
     }
 
     fun load() {

@@ -16,9 +16,12 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExitToApp
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,6 +50,7 @@ fun CatalogScreen(
     onProduct: (String) -> Unit,
     onOpenCart: () -> Unit,
     onOpenOrders: () -> Unit,
+    onOpenNotifications: () -> Unit,
     onLogout: () -> Unit,
     viewModel: CatalogViewModel = koinViewModel(),
 ) {
@@ -57,6 +61,15 @@ fun CatalogScreen(
             TopAppBar(
                 title = { Text("Каталог") },
                 actions = {
+                    IconButton(onClick = onOpenNotifications) {
+                        BadgedBox(badge = {
+                            if (state.unreadCount > 0) {
+                                Badge { Text(state.unreadCount.toString()) }
+                            }
+                        }) {
+                            Icon(Icons.Default.Notifications, contentDescription = "Уведомления")
+                        }
+                    }
                     IconButton(onClick = onOpenCart) {
                         Icon(Icons.Default.ShoppingCart, contentDescription = "Корзина")
                     }

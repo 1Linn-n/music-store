@@ -10,9 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -42,6 +43,7 @@ import org.koin.androidx.compose.koinViewModel
 fun OrderDetailScreen(
     orderId: String,
     onBack: () -> Unit,
+    onWriteReview: (String) -> Unit = {},
     viewModel: OrderDetailViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -54,7 +56,7 @@ fun OrderDetailScreen(
                 title = { Text("Заказ") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Назад")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
                     }
                 },
             )
@@ -77,6 +79,7 @@ fun OrderDetailScreen(
                         order = state.order!!,
                         cancelling = state.cancelling,
                         onCancel = { viewModel.cancel() },
+                        onWriteReview = onWriteReview,
                     )
                 }
             }
@@ -85,7 +88,12 @@ fun OrderDetailScreen(
 }
 
 @Composable
-private fun OrderBody(order: OrderDetail, cancelling: Boolean, onCancel: () -> Unit) {
+private fun OrderBody(
+    order: OrderDetail,
+    cancelling: Boolean,
+    onCancel: () -> Unit,
+    onWriteReview: (String) -> Unit,
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -125,6 +133,18 @@ private fun OrderBody(order: OrderDetail, cancelling: Boolean, onCancel: () -> U
                     enabled = !cancelling,
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(if (cancelling) "Отменяем…" else "Отменить заказ") }
+            }
+        }
+        // После доставки — кнопки «Оставить отзыв» на каждый товар (US 1.9).
+        if (order.status == "delivered") {
+            item {
+                Text("Оцените купленные товары", style = MaterialTheme.typography.titleSmall)
+            }
+            items(order.items, key = { "rev-" + it.id }) { item ->
+                OutlinedButton(
+                    onClick = { onWriteReview(item.product_id) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Отзыв: ${item.name}") }
             }
         }
     }

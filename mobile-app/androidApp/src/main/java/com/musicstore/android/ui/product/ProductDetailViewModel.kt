@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.musicstore.shared.api.ApiException
 import com.musicstore.shared.model.Product
+import com.musicstore.shared.model.Review
 import com.musicstore.shared.repository.CartRepository
 import com.musicstore.shared.repository.CatalogRepository
+import com.musicstore.shared.repository.ReviewRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,11 +20,14 @@ data class ProductDetailUiState(
     val error: String? = null,
     val adding: Boolean = false,
     val addedMessage: String? = null,
+    val reviews: List<Review> = emptyList(),
+    val reviewsLoading: Boolean = false,
 )
 
 class ProductDetailViewModel(
     private val catalogRepo: CatalogRepository,
     private val cartRepo: CartRepository,
+    private val reviewRepo: ReviewRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ProductDetailUiState())
     val state: StateFlow<ProductDetailUiState> = _state.asStateFlow()
@@ -33,10 +38,23 @@ class ProductDetailViewModel(
             try {
                 val p = catalogRepo.product(id)
                 _state.update { it.copy(product = p, loading = false) }
+                loadReviews(id)
             } catch (e: ApiException) {
                 _state.update { it.copy(loading = false, error = e.message ?: "Товар не найден") }
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, error = "Сеть недоступна") }
+            }
+        }
+    }
+
+    private fun loadReviews(id: String) {
+        _state.update { it.copy(reviewsLoading = true) }
+        viewModelScope.launch {
+            try {
+                val page = reviewRepo.byProduct(id, limit = 20)
+                _state.update { it.copy(reviews = page.items, reviewsLoading = false) }
+            } catch (_: Exception) {
+                _state.update { it.copy(reviewsLoading = false) }
             }
         }
     }
