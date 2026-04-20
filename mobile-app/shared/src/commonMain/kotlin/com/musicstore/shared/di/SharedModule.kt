@@ -1,0 +1,34 @@
+package com.musicstore.shared.di
+
+import com.musicstore.shared.api.AuthApi
+import com.musicstore.shared.api.CatalogApi
+import com.musicstore.shared.api.HttpClientFactory
+import com.musicstore.shared.auth.AuthSession
+import com.musicstore.shared.repository.AuthRepository
+import com.musicstore.shared.repository.CatalogRepository
+import org.koin.core.qualifier.named
+import org.koin.dsl.module
+
+/**
+ * Конфиг Shared-модуля. Android/iOS добавляют свои Platform-модули
+ * (TokenStorage + BaseUrl).
+ */
+object SharedModule {
+    const val BASE_URL_QUALIFIER = "baseUrl"
+
+    val module = module {
+        single {
+            AuthSession(storage = get())
+        }
+        single {
+            HttpClientFactory.create(
+                baseUrl = get(named(BASE_URL_QUALIFIER)),
+                tokenProvider = { get<AuthSession>().currentAccessToken() },
+            )
+        }
+        single { AuthApi(client = get()) }
+        single { CatalogApi(client = get()) }
+        single { AuthRepository(api = get(), session = get()) }
+        single { CatalogRepository(api = get()) }
+    }
+}

@@ -1,0 +1,23 @@
+package com.musicstore.android.di
+
+import com.musicstore.android.BuildConfig
+import com.musicstore.android.ui.catalog.CatalogViewModel
+import com.musicstore.android.ui.login.LoginViewModel
+import com.musicstore.android.ui.product.ProductDetailViewModel
+import com.musicstore.android.ui.register.RegisterViewModel
+import com.musicstore.shared.di.SharedModule
+import com.musicstore.shared.storage.AndroidTokenStorage
+import com.musicstore.shared.storage.TokenStorage
+import org.koin.androidx.viewmodel.dsl.viewModel
+import org.koin.core.qualifier.named
+import org.koin.dsl.module
+
+val androidModule = module {
+    single(named(SharedModule.BASE_URL_QUALIFIER)) { BuildConfig.API_BASE_URL }
+    single<TokenStorage> { AndroidTokenStorage(get()) }
+
+    viewModel { LoginViewModel(authRepo = get()) }
+    viewModel { RegisterViewModel(authRepo = get()) }
+    viewModel { CatalogViewModel(catalogRepo = get(), authSession = get()) }
+    viewModel { ProductDetailViewModel(catalogRepo = get()) }
+}

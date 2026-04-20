@@ -41,6 +41,7 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.ktor.okhttp)
             implementation(libs.kotlinx.coroutines.android)
+            implementation(libs.androidx.security.crypto)
         }
 
         iosMain.dependencies {
