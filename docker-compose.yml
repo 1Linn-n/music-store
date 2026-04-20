@@ -122,6 +122,9 @@ services:
     depends_on:
       - auth-service
       - catalog-service
+      - cart-service
+      - order-service
+      - payment-service
     networks: [msnet]
 
   # ------------------ BACKEND-СЕРВИСЫ ------------------
@@ -181,6 +184,68 @@ services:
       - "8002:8002"
     networks: [msnet]
 
+  cart-service:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        SERVICE: cart-service
+    container_name: ms-cart
+    environment:
+      PORT: "8003"
+      DATABASE_URL: postgres://musicstore:musicstore@postgres:5432/musicstore?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
+      LOG_LEVEL: debug
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8003:8003"
+    networks: [msnet]
+
+  order-service:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        SERVICE: order-service
+    container_name: ms-order
+    environment:
+      PORT: "8004"
+      DATABASE_URL: postgres://musicstore:musicstore@postgres:5432/musicstore?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
+      LOG_LEVEL: debug
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8004:8004"
+    networks: [msnet]
+
+  payment-service:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        SERVICE: payment-service
+    container_name: ms-payment
+    environment:
+      PORT: "8005"
+      DATABASE_URL: postgres://musicstore:musicstore@postgres:5432/musicstore?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
+      YOOKASSA_BASE_URL: http://yookassa-mock:8090
+      YOOKASSA_SHOP_ID: ""
+      YOOKASSA_SECRET_KEY: ""
+      LOG_LEVEL: debug
+    depends_on:
+      postgres:
+        condition: service_healthy
+      yookassa-mock:
+        condition: service_started
+    ports:
+      - "8005:8005"
+    networks: [msnet]
+
   # ------------------ ADMIN WEB ------------------
 
   admin-web:
@@ -195,7 +260,21 @@ services:
     networks: [msnet]
 
   # ------------------ МОКИ ВНЕШНИХ СЕРВИСОВ ------------------
-  # Добавляются в этапах 2-3: yookassa-mock, fcm-mock.
+
+  yookassa-mock:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        SERVICE: yookassa-mock
+    container_name: ms-yookassa-mock
+    environment:
+      PORT: "8090"
+      PUBLIC_URL: http://localhost:8090
+      WEBHOOK_URL: http://payment-service:8005/api/v1/payments/webhook
+    ports:
+      - "8090:8090"
+    networks: [msnet]
 
 volumes:
   postgres_data:
