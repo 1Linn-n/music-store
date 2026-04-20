@@ -11,4 +11,9 @@ class OrderRepository(private val api: OrderApi) {
     suspend fun get(id: String): OrderDetail = api.get(id)
     suspend fun create(req: CreateOrderRequest): OrderDetail = api.create(req)
     suspend fun cancel(id: String): OrderDetail = api.cancel(id)
+
+    suspend fun listAdmin(status: String? = null, limit: Int = 50, offset: Int = 0): OrderPage =
+        api.listAdmin(status, limit, offset)
+    suspend fun updateStatus(id: String, status: String, note: String = ""): OrderDetail =
+        api.updateStatus(id, status, note)
 }

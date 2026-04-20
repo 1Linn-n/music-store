@@ -48,3 +48,13 @@ internal suspend inline fun <reified T> HttpResponse.orThrow(): T {
     }.getOrNull() ?: text.ifBlank { status.description }
     throw ApiException(status.value, msg)
 }
+
+internal suspend fun HttpResponse.orThrowUnit() {
+    if (status.isSuccess() || status == HttpStatusCode.NoContent) return
+    val text = runCatching { bodyAsText() }.getOrNull().orEmpty()
+    val msg = runCatching {
+        (HttpClientFactory.json.parseToJsonElement(text) as? JsonObject)
+            ?.get("error")?.jsonPrimitive?.content
+    }.getOrNull() ?: text.ifBlank { status.description }
+    throw ApiException(status.value, msg)
+}

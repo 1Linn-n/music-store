@@ -25,6 +25,8 @@ data class Product(
     val image_urls: List<String> = emptyList(),
     val attrs: JsonObject? = null,
     val active: Boolean = true,
+    val rating: Double = 0.0,
+    val reviews_count: Int = 0,
     val created_at: String = "",
     val updated_at: String = "",
 )

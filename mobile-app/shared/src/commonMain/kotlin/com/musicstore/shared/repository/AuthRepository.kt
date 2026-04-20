@@ -16,16 +16,22 @@ class AuthRepository(
             RegisterRequest(email = email, password = password, full_name = fullName, phone = phone),
         )
         session.setTokens(resp.tokens.access_token, resp.tokens.refresh_token)
+        session.setRole(resp.user.role)
         return resp.user
     }
 
     suspend fun login(email: String, password: String): User {
         val resp: AuthResponse = api.login(LoginRequest(email = email, password = password))
         session.setTokens(resp.tokens.access_token, resp.tokens.refresh_token)
+        session.setRole(resp.user.role)
         return resp.user
     }
 
-    suspend fun me(): User = api.me().user
+    suspend fun me(): User {
+        val u = api.me().user
+        session.setRole(u.role)
+        return u
+    }
 
     suspend fun logout() {
         runCatching { api.logout() }
