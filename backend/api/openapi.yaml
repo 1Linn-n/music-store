@@ -3,9 +3,8 @@ info:
   title: MusicStore API
   description: |
     Единая OpenAPI-спецификация всех микросервисов MusicStore.
-    На этапе 0 описаны только инфраструктурные endpoints.
-    Функциональные endpoints (auth, catalog, cart и т.д.) добавляются по мере реализации.
-  version: 0.1.0
+    Функциональные endpoints добавляются по мере реализации этапов.
+  version: 0.2.0
   contact:
     name: Стяжкин Р.О., Ярыгин М.Р.
 
@@ -16,6 +15,10 @@ servers:
 tags:
   - name: health
     description: Health-проверки сервисов
+  - name: auth
+    description: Регистрация, вход, refresh-токены (auth-service)
+  - name: catalog
+    description: Каталог товаров и категорий (catalog-service)
 
 paths:
   /healthz:
@@ -23,21 +26,249 @@ paths:
       tags: [health]
       summary: Liveness probe
       operationId: healthz
+      security: []
       responses:
         "200":
           description: Сервис работает
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/HealthResponse"
+              schema: { $ref: "#/components/schemas/HealthResponse" }
   /readyz:
     get:
       tags: [health]
       summary: Readiness probe
       operationId: readyz
+      security: []
+      responses:
+        "200": { description: Сервис готов принимать запросы }
+
+  /auth/register:
+    post:
+      tags: [auth]
+      summary: Регистрация нового пользователя
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterRequest" }
+      responses:
+        "201":
+          description: Пользователь создан
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { description: Email уже занят }
+
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Вход по email/паролю
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
       responses:
         "200":
-          description: Сервис готов принимать запросы
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "401": { description: Неверные учётные данные }
+
+  /auth/refresh:
+    post:
+      tags: [auth]
+      summary: Обновление пары токенов (rotation)
+      operationId: refresh
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefreshRequest" }
+      responses:
+        "200":
+          description: Новая пара токенов
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tokens: { $ref: "#/components/schemas/TokenPair" }
+        "401": { description: Refresh-токен недействителен }
+
+  /auth/me:
+    get:
+      tags: [auth]
+      summary: Текущий пользователь
+      operationId: me
+      responses:
+        "200":
+          description: Профиль
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: "#/components/schemas/User" }
+        "401": { description: Не авторизован }
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: Выход (отзыв всех refresh-токенов пользователя)
+      operationId: logout
+      responses:
+        "204": { description: OK }
+        "401": { description: Не авторизован }
+
+  /categories:
+    get:
+      tags: [catalog]
+      summary: Список категорий
+      operationId: listCategories
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  categories:
+                    type: array
+                    items: { $ref: "#/components/schemas/Category" }
+    post:
+      tags: [catalog]
+      summary: Создать категорию (admin)
+      operationId: createCategory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CategoryRequest" }
+      responses:
+        "201":
+          description: Создано
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Category" }
+        "403": { description: Forbidden }
+
+  /products:
+    get:
+      tags: [catalog]
+      summary: Список товаров с поиском и фильтрами
+      operationId: listProducts
+      security: []
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+          description: Полнотекстовый поиск (ES, fallback на pg_trgm)
+        - in: query
+          name: category_id
+          schema: { type: string, format: uuid }
+        - in: query
+          name: brand
+          schema: { type: string }
+        - in: query
+          name: min_price
+          schema: { type: number }
+        - in: query
+          name: max_price
+          schema: { type: number }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: sort
+          schema: { type: string, enum: [name, price, created_at], default: created_at }
+        - in: query
+          name: order
+          schema: { type: string, enum: [asc, desc], default: desc }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Product" } }
+                  total: { type: integer }
+                  limit: { type: integer }
+                  offset: { type: integer }
+    post:
+      tags: [catalog]
+      summary: Создать товар (admin)
+      operationId: createProduct
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductRequest" }
+      responses:
+        "201":
+          description: Создано
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "403": { description: Forbidden }
+        "409": { description: SKU занят }
+
+  /products/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [catalog]
+      summary: Карточка товара
+      operationId: getProduct
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "404": { description: Не найдено }
+    put:
+      tags: [catalog]
+      summary: Обновить товар (admin)
+      operationId: updateProduct
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "403": { description: Forbidden }
+        "404": { description: Не найдено }
+    delete:
+      tags: [catalog]
+      summary: Удалить товар (admin)
+      operationId: deleteProduct
+      responses:
+        "204": { description: OK }
+        "403": { description: Forbidden }
 
 components:
   schemas:
@@ -45,25 +276,131 @@ components:
       type: object
       required: [status, service]
       properties:
-        status:
-          type: string
-          example: ok
-        service:
-          type: string
-          example: auth-service
+        status: { type: string, example: ok }
+        service: { type: string, example: auth-service }
+
     ErrorResponse:
       type: object
-      required: [code, message]
+      required: [error]
       properties:
-        code:
-          type: string
-          example: invalid_credentials
-        message:
-          type: string
-          example: Email или пароль неверны
-        details:
+        error: { type: string, example: invalid credentials }
+
+    User:
+      type: object
+      required: [id, email, full_name, role, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        full_name: { type: string }
+        phone: { type: string }
+        role: { type: string, enum: [customer, admin, warehouse] }
+        oauth_provider: { type: string, enum: ["", google, vk] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    TokenPair:
+      type: object
+      required: [access_token, refresh_token, expires_in]
+      properties:
+        access_token: { type: string }
+        refresh_token: { type: string }
+        expires_in: { type: integer, description: TTL access-токена в секундах }
+
+    AuthResponse:
+      type: object
+      required: [user, tokens]
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+        tokens: { $ref: "#/components/schemas/TokenPair" }
+
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8 }
+        full_name: { type: string }
+        phone: { type: string }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token: { type: string }
+
+    Category:
+      type: object
+      required: [id, name, slug, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        parent_id: { type: string, format: uuid, nullable: true }
+        name: { type: string }
+        slug: { type: string }
+        created_at: { type: string, format: date-time }
+
+    CategoryRequest:
+      type: object
+      required: [name, slug]
+      properties:
+        parent_id: { type: string, format: uuid, nullable: true }
+        name: { type: string }
+        slug: { type: string }
+
+    Product:
+      type: object
+      required: [id, category_id, sku, name, price, stock, active, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        category_id: { type: string, format: uuid }
+        sku: { type: string }
+        name: { type: string }
+        brand: { type: string }
+        description: { type: string }
+        price: { type: number }
+        stock: { type: integer }
+        image_urls:
+          type: array
+          items: { type: string }
+        attrs:
           type: object
           additionalProperties: true
+        active: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    ProductRequest:
+      type: object
+      required: [category_id, sku, name, price]
+      properties:
+        category_id: { type: string, format: uuid }
+        sku: { type: string }
+        name: { type: string }
+        brand: { type: string }
+        description: { type: string }
+        price: { type: number, minimum: 0 }
+        stock: { type: integer, minimum: 0 }
+        image_urls:
+          type: array
+          items: { type: string }
+        attrs:
+          type: object
+          additionalProperties: true
+        active: { type: boolean }
+
+  responses:
+    BadRequest:
+      description: Некорректный запрос
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+
   securitySchemes:
     bearerAuth:
       type: http

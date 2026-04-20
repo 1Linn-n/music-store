@@ -1,7 +1,5 @@
 // Auth Service — регистрация, авторизация, выпуск JWT, refresh-токены.
-//
-// На этапе 0 реализован только health endpoint. Логика регистрации/входа
-// добавляется в этапе 1 (US 1.1, 1.2).
+// US 1.1 (регистрация), US 1.2 (вход), US 1.3 (восстановление пароля — заготовка).
 package main
 
 import (
@@ -10,7 +8,9 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/musicstore/backend/internal/auth"
 	"github.com/musicstore/backend/internal/config"
+	"github.com/musicstore/backend/internal/database"
 	"github.com/musicstore/backend/internal/httpserver"
 	"github.com/musicstore/backend/internal/logger"
 	"github.com/rs/zerolog/log"
@@ -28,9 +28,19 @@ func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
-	r := httpserver.New(serviceName)
+	pool, err := database.NewPool(ctx, cfg.DatabaseURL)
+	if err != nil {
+		log.Fatal().Err(err).Msg("connect db")
+	}
+	defer pool.Close()
 
-	// Роуты появятся на этапе 1: /api/v1/auth/register, /login, /refresh, /google/callback.
+	repo := auth.NewRepository(pool)
+	jwt := auth.NewJWTManager(cfg.JWTSecret, cfg.JWTAccessTTL, cfg.JWTRefreshTTL, serviceName)
+	svc := auth.NewService(repo, jwt)
+	handlers := auth.NewHandlers(svc, jwt)
+
+	r := httpserver.New(serviceName)
+	handlers.Register(r)
 
 	if err := httpserver.Run(ctx, cfg.Port, r); err != nil {
 		log.Error().Err(err).Msg("server error")
