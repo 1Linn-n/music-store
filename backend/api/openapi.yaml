@@ -3,9 +3,8 @@ info:
   title: MusicStore API
   description: |
     Единая OpenAPI-спецификация всех микросервисов MusicStore.
-    На этапе 0 описаны только инфраструктурные endpoints.
-    Функциональные endpoints (auth, catalog, cart и т.д.) добавляются по мере реализации.
-  version: 0.1.0
+    Функциональные endpoints добавляются по мере реализации этапов.
+  version: 0.2.0
   contact:
     name: Стяжкин Р.О., Ярыгин М.Р.
 
@@ -16,6 +15,8 @@ servers:
 tags:
   - name: health
     description: Health-проверки сервисов
+  - name: auth
+    description: Регистрация, вход, refresh-токены (auth-service)
 
 paths:
   /healthz:
@@ -23,21 +24,107 @@ paths:
       tags: [health]
       summary: Liveness probe
       operationId: healthz
+      security: []
       responses:
         "200":
           description: Сервис работает
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/HealthResponse"
+              schema: { $ref: "#/components/schemas/HealthResponse" }
   /readyz:
     get:
       tags: [health]
       summary: Readiness probe
       operationId: readyz
+      security: []
+      responses:
+        "200": { description: Сервис готов принимать запросы }
+
+  /auth/register:
+    post:
+      tags: [auth]
+      summary: Регистрация нового пользователя
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterRequest" }
+      responses:
+        "201":
+          description: Пользователь создан
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { description: Email уже занят }
+
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Вход по email/паролю
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
       responses:
         "200":
-          description: Сервис готов принимать запросы
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "401": { description: Неверные учётные данные }
+
+  /auth/refresh:
+    post:
+      tags: [auth]
+      summary: Обновление пары токенов (rotation)
+      operationId: refresh
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefreshRequest" }
+      responses:
+        "200":
+          description: Новая пара токенов
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tokens: { $ref: "#/components/schemas/TokenPair" }
+        "401": { description: Refresh-токен недействителен }
+
+  /auth/me:
+    get:
+      tags: [auth]
+      summary: Текущий пользователь
+      operationId: me
+      responses:
+        "200":
+          description: Профиль
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: "#/components/schemas/User" }
+        "401": { description: Не авторизован }
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: Выход (отзыв всех refresh-токенов пользователя)
+      operationId: logout
+      responses:
+        "204": { description: OK }
+        "401": { description: Не авторизован }
 
 components:
   schemas:
@@ -45,25 +132,72 @@ components:
       type: object
       required: [status, service]
       properties:
-        status:
-          type: string
-          example: ok
-        service:
-          type: string
-          example: auth-service
+        status: { type: string, example: ok }
+        service: { type: string, example: auth-service }
+
     ErrorResponse:
       type: object
-      required: [code, message]
+      required: [error]
       properties:
-        code:
-          type: string
-          example: invalid_credentials
-        message:
-          type: string
-          example: Email или пароль неверны
-        details:
-          type: object
-          additionalProperties: true
+        error: { type: string, example: invalid credentials }
+
+    User:
+      type: object
+      required: [id, email, full_name, role, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        full_name: { type: string }
+        phone: { type: string }
+        role: { type: string, enum: [customer, admin, warehouse] }
+        oauth_provider: { type: string, enum: ["", google, vk] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    TokenPair:
+      type: object
+      required: [access_token, refresh_token, expires_in]
+      properties:
+        access_token: { type: string }
+        refresh_token: { type: string }
+        expires_in: { type: integer, description: TTL access-токена в секундах }
+
+    AuthResponse:
+      type: object
+      required: [user, tokens]
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+        tokens: { $ref: "#/components/schemas/TokenPair" }
+
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8 }
+        full_name: { type: string }
+        phone: { type: string }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token: { type: string }
+
+  responses:
+    BadRequest:
+      description: Некорректный запрос
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+
   securitySchemes:
     bearerAuth:
       type: http
