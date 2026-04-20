@@ -3,8 +3,10 @@ package auth
 import (
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 // Handlers регистрирует HTTP-эндпоинты auth-service.
@@ -29,6 +31,11 @@ func (h *Handlers) Register(r *gin.Engine) {
 	{
 		authed.GET("/me", h.me)
 		authed.POST("/logout", h.logout)
+	}
+	adm := r.Group("/api/v1/admin", Middleware(h.jwt), RequireRole(RoleAdmin))
+	{
+		adm.GET("/users", h.listUsers)
+		adm.PATCH("/users/:id", h.patchUser)
 	}
 }
 
@@ -124,6 +131,47 @@ func (h *Handlers) logout(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+func (h *Handlers) listUsers(c *gin.Context) {
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "50"))
+	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+	users, total, err := h.svc.repo.ListUsers(c.Request.Context(), c.Query("q"), limit, offset)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	if users == nil {
+		users = []User{}
+	}
+	c.JSON(http.StatusOK, gin.H{"items": users, "total": total, "limit": limit, "offset": offset})
+}
+
+type patchUserReq struct {
+	IsActive *bool `json:"is_active"`
+}
+
+func (h *Handlers) patchUser(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
+		return
+	}
+	var req patchUserReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if req.IsActive == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "is_active is required"})
+		return
+	}
+	u, err := h.svc.repo.SetUserActive(c.Request.Context(), id, *req.IsActive)
+	if err != nil {
+		writeAuthError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, u)
+}
+
 func writeAuthError(c *gin.Context, err error) {
 	var ve ErrValidation
 	switch {
@@ -133,6 +181,8 @@ func writeAuthError(c *gin.Context, err error) {
 		c.JSON(http.StatusConflict, gin.H{"error": "email already registered"})
 	case errors.Is(err, ErrInvalidCredentials):
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
+	case errors.Is(err, ErrAccountDisabled):
+		c.JSON(http.StatusForbidden, gin.H{"error": "account disabled"})
 	case errors.Is(err, ErrUserNotFound), errors.Is(err, ErrRefreshNotFound):
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "not authenticated"})
 	default:

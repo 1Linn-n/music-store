@@ -21,6 +21,7 @@ type User struct {
 	FullName      string    `json:"full_name"`
 	Phone         string    `json:"phone"`
 	Role          string    `json:"role"`
+	IsActive      bool      `json:"is_active"`
 	OAuthProvider string    `json:"oauth_provider,omitempty"`
 	OAuthSub      string    `json:"-"`
 	CreatedAt     time.Time `json:"created_at"`

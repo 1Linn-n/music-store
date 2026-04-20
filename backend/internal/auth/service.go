@@ -11,6 +11,9 @@ import (
 // ErrInvalidCredentials возвращается когда логин или пароль неверны.
 var ErrInvalidCredentials = errors.New("invalid credentials")
 
+// ErrAccountDisabled возвращается при попытке входа заблокированного пользователя.
+var ErrAccountDisabled = errors.New("account disabled")
+
 // ErrValidation — проблема с данными запроса.
 type ErrValidation struct{ Msg string }
 
@@ -79,6 +82,9 @@ func (s *Service) Login(ctx context.Context, email, password, userAgent, ip stri
 	if err := CheckPassword(u.PasswordHash, password); err != nil {
 		return nil, nil, ErrInvalidCredentials
 	}
+	if !u.IsActive {
+		return nil, nil, ErrAccountDisabled
+	}
 	tp, err := s.issueTokens(ctx, u, userAgent, ip)
 	if err != nil {
 		return nil, nil, err
@@ -99,6 +105,9 @@ func (s *Service) Refresh(ctx context.Context, plainRefresh, userAgent, ip strin
 	u, err := s.repo.FindUserByID(ctx, old.UserID)
 	if err != nil {
 		return nil, err
+	}
+	if !u.IsActive {
+		return nil, ErrAccountDisabled
 	}
 	return s.issueTokens(ctx, u, userAgent, ip)
 }

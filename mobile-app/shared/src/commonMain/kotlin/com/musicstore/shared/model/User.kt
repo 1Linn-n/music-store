@@ -9,6 +9,7 @@ data class User(
     val full_name: String = "",
     val phone: String = "",
     val role: String = "customer",
+    val is_active: Boolean = true,
     val oauth_provider: String? = null,
     val created_at: String = "",
     val updated_at: String = "",

@@ -4,8 +4,16 @@ export interface User {
   full_name: string
   phone: string
   role: 'customer' | 'admin' | 'warehouse'
+  is_active: boolean
   created_at: string
   updated_at: string
+}
+
+export interface UserPage {
+  items: User[]
+  total: number
+  limit: number
+  offset: number
 }
 
 export interface TokenPair {
