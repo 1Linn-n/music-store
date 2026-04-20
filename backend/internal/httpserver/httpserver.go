@@ -13,6 +13,7 @@ import (
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
+	"github.com/musicstore/backend/internal/metrics"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/rs/zerolog/log"
 )
@@ -24,6 +25,7 @@ func New(serviceName string) *gin.Engine {
 
 	r.Use(gin.Recovery())
 	r.Use(requestLogger())
+	r.Use(metrics.GinMiddleware(serviceName))
 	r.Use(cors.New(cors.Config{
 		AllowAllOrigins:  true,
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},

@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/musicstore/backend/internal/metrics"
 	"github.com/musicstore/backend/internal/notifier"
 )
 
@@ -25,6 +26,7 @@ func (s *Service) CreateFromCart(ctx context.Context, userID uuid.UUID, in Creat
 	if err != nil {
 		return nil, err
 	}
+	metrics.OrdersCreated.WithLabelValues(StatusPending).Inc()
 	s.notifyCustomer(ctx, o.UserID, o.ID, StatusPending, "Заказ оформлен",
 		"Мы получили ваш заказ и готовим к оплате.")
 	s.notifyWarehouse(ctx, o.ID, "Новый заказ",
