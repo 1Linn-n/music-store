@@ -135,6 +135,20 @@ a:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.chart-title {
+  margin: 32px 0 8px 0;
+  font-size: 15px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.chart-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 12px 8px 12px;
+}
+
 /* ---------- Login page ---------- */
 .login-page {
   min-height: 100vh;
