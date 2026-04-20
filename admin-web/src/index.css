@@ -253,3 +253,38 @@ a:hover {
   border-radius: 4px;
   font-size: 12px;
 }
+
+/* ---------- Plain list ---------- */
+ul.plain {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text);
+  font-size: 14px;
+}
+
+ul.plain b {
+  color: var(--text-muted);
+  margin-right: 6px;
+}
+
+/* ---------- Filters buttons (status transitions, etc.) ---------- */
+.filters button {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font: inherit;
+  cursor: pointer;
+}
+.filters button:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.filters button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

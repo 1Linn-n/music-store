@@ -2,6 +2,8 @@ import { Routes, Route, Link, Navigate, useLocation, useNavigate } from 'react-r
 import type { ReactElement } from 'react'
 import { Dashboard } from './pages/Dashboard'
 import { Login } from './pages/Login'
+import { OrderDetail } from './pages/OrderDetail'
+import { Orders } from './pages/Orders'
 import { Products } from './pages/Products'
 import { useAuthStore } from './store/auth'
 import { authApi } from './api/auth'
@@ -26,6 +28,26 @@ export default function App() {
           <ProtectedRoute>
             <AdminLayout>
               <Products />
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/orders"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <Orders />
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/orders/:id"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <OrderDetail />
             </AdminLayout>
           </ProtectedRoute>
         }
@@ -65,6 +87,7 @@ function AdminLayout({ children }: { children: ReactElement }) {
         <nav>
           <Link to="/">Dashboard</Link>
           <Link to="/products">Товары</Link>
+          <Link to="/orders">Заказы</Link>
         </nav>
         <div className="user-box">
           <span className="user-email">{user?.email}</span>
