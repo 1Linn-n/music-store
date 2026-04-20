@@ -1,60 +1,73 @@
 import { useQuery } from '@tanstack/react-query'
-import { api } from '../api/client'
+import { catalogApi } from '../api/catalog'
+import { useAuthStore } from '../store/auth'
 
-interface HealthResponse {
-  status: string
-  service: string
-}
-
-/**
- * Dashboard — стартовая страница админки.
- *
- * На этапе 0 показывает только состояние backend-сервисов (auth, catalog).
- * В этапе 4 заменяется на полноценный дашборд с графиками продаж.
- */
 export function Dashboard() {
-  const auth = useHealth('auth', '/api/v1/auth/healthz')
-  const catalog = useHealth('catalog', '/api/v1/catalog/healthz')
+  const { user } = useAuthStore()
+
+  const categoriesQ = useQuery({
+    queryKey: ['dashboard', 'categories'],
+    queryFn: () => catalogApi.categories(),
+  })
+
+  const productsQ = useQuery({
+    queryKey: ['dashboard', 'products-total'],
+    queryFn: () => catalogApi.products({ limit: 1 }),
+  })
+
+  const activeQ = useQuery({
+    queryKey: ['dashboard', 'products-active'],
+    queryFn: async () => {
+      const page = await catalogApi.products({ limit: 200 })
+      return page.items.filter((p) => p.active).length
+    },
+  })
 
   return (
     <section>
-      <h2>Состояние сервисов</h2>
-      <ul className="service-list">
-        <ServiceRow name="Auth" data={auth.data} isLoading={auth.isLoading} isError={auth.isError} />
-        <ServiceRow name="Catalog" data={catalog.data} isLoading={catalog.isLoading} isError={catalog.isError} />
-      </ul>
+      <h2>Главная</h2>
+      <p className="hint">Здравствуйте, {user?.full_name || user?.email}.</p>
+      <div className="stat-grid">
+        <StatCard
+          label="Категорий"
+          value={categoriesQ.data?.length}
+          loading={categoriesQ.isLoading}
+          error={categoriesQ.isError}
+        />
+        <StatCard
+          label="Товаров всего"
+          value={productsQ.data?.total}
+          loading={productsQ.isLoading}
+          error={productsQ.isError}
+        />
+        <StatCard
+          label="Активных товаров (из первых 200)"
+          value={activeQ.data}
+          loading={activeQ.isLoading}
+          error={activeQ.isError}
+        />
+      </div>
       <p className="hint">
-        На этапе 0 реализован только health-check. Бизнес-страницы (товары, заказы, пользователи, отзывы) появятся по мере разработки.
+        Разделы «Заказы», «Пользователи» и «Отзывы» появятся в этапах 2–4 согласно плану работ (ПР 9).
       </p>
     </section>
   )
 }
 
-function useHealth(name: string, path: string) {
-  return useQuery<HealthResponse>({
-    queryKey: ['health', name],
-    queryFn: async () => {
-      const res = await api.get<HealthResponse>(path)
-      return res.data
-    },
-    refetchInterval: 10_000,
-  })
+interface StatCardProps {
+  label: string
+  value?: number
+  loading: boolean
+  error: boolean
 }
 
-interface ServiceRowProps {
-  name: string
-  data?: HealthResponse
-  isLoading: boolean
-  isError: boolean
-}
-
-function ServiceRow({ name, data, isLoading, isError }: ServiceRowProps) {
-  const status = isLoading ? '…' : isError ? 'DOWN' : data?.status?.toUpperCase()
-  const cls = isLoading ? 'pending' : isError ? 'down' : 'up'
+function StatCard({ label, value, loading, error }: StatCardProps) {
   return (
-    <li className={`service-row service-row--${cls}`}>
-      <span className="service-name">{name}</span>
-      <span className="service-status">{status}</span>
-    </li>
+    <div className="stat-card">
+      <div className="stat-label">{label}</div>
+      <div className="stat-value">
+        {loading ? '…' : error ? '—' : value ?? 0}
+      </div>
+    </div>
   )
 }
