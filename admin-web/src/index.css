@@ -254,6 +254,11 @@ a:hover {
   font-size: 12px;
 }
 
+.products-table tr.row-hidden td {
+  opacity: 0.6;
+  background: rgba(160, 0, 0, 0.06);
+}
+
 /* ---------- Plain list ---------- */
 ul.plain {
   list-style: none;

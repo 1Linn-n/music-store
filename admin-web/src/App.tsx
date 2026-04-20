@@ -5,6 +5,7 @@ import { Login } from './pages/Login'
 import { OrderDetail } from './pages/OrderDetail'
 import { Orders } from './pages/Orders'
 import { Products } from './pages/Products'
+import { Reviews } from './pages/Reviews'
 import { useAuthStore } from './store/auth'
 import { authApi } from './api/auth'
 
@@ -52,6 +53,16 @@ export default function App() {
           </ProtectedRoute>
         }
       />
+      <Route
+        path="/reviews"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <Reviews />
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
@@ -88,6 +99,7 @@ function AdminLayout({ children }: { children: ReactElement }) {
           <Link to="/">Dashboard</Link>
           <Link to="/products">Товары</Link>
           <Link to="/orders">Заказы</Link>
+          <Link to="/reviews">Отзывы</Link>
         </nav>
         <div className="user-box">
           <span className="user-email">{user?.email}</span>

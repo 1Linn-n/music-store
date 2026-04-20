@@ -112,3 +112,23 @@ export interface OrderPage {
   limit: number
   offset: number
 }
+
+export interface Review {
+  id: string
+  product_id: string
+  user_id: string
+  rating: number
+  text: string
+  photo_urls: string[]
+  hidden: boolean
+  created_at: string
+  updated_at: string
+  author_name: string
+}
+
+export interface ReviewPage {
+  items: Review[]
+  total: number
+  limit: number
+  offset: number
+}
