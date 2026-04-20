@@ -17,6 +17,8 @@ tags:
     description: Health-проверки сервисов
   - name: auth
     description: Регистрация, вход, refresh-токены (auth-service)
+  - name: catalog
+    description: Каталог товаров и категорий (catalog-service)
 
 paths:
   /healthz:
@@ -126,6 +128,148 @@ paths:
         "204": { description: OK }
         "401": { description: Не авторизован }
 
+  /categories:
+    get:
+      tags: [catalog]
+      summary: Список категорий
+      operationId: listCategories
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  categories:
+                    type: array
+                    items: { $ref: "#/components/schemas/Category" }
+    post:
+      tags: [catalog]
+      summary: Создать категорию (admin)
+      operationId: createCategory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CategoryRequest" }
+      responses:
+        "201":
+          description: Создано
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Category" }
+        "403": { description: Forbidden }
+
+  /products:
+    get:
+      tags: [catalog]
+      summary: Список товаров с поиском и фильтрами
+      operationId: listProducts
+      security: []
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+          description: Полнотекстовый поиск (ES, fallback на pg_trgm)
+        - in: query
+          name: category_id
+          schema: { type: string, format: uuid }
+        - in: query
+          name: brand
+          schema: { type: string }
+        - in: query
+          name: min_price
+          schema: { type: number }
+        - in: query
+          name: max_price
+          schema: { type: number }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: sort
+          schema: { type: string, enum: [name, price, created_at], default: created_at }
+        - in: query
+          name: order
+          schema: { type: string, enum: [asc, desc], default: desc }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Product" } }
+                  total: { type: integer }
+                  limit: { type: integer }
+                  offset: { type: integer }
+    post:
+      tags: [catalog]
+      summary: Создать товар (admin)
+      operationId: createProduct
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductRequest" }
+      responses:
+        "201":
+          description: Создано
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "403": { description: Forbidden }
+        "409": { description: SKU занят }
+
+  /products/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [catalog]
+      summary: Карточка товара
+      operationId: getProduct
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "404": { description: Не найдено }
+    put:
+      tags: [catalog]
+      summary: Обновить товар (admin)
+      operationId: updateProduct
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "403": { description: Forbidden }
+        "404": { description: Не найдено }
+    delete:
+      tags: [catalog]
+      summary: Удалить товар (admin)
+      operationId: deleteProduct
+      responses:
+        "204": { description: OK }
+        "403": { description: Forbidden }
+
 components:
   schemas:
     HealthResponse:
@@ -190,6 +334,65 @@ components:
       required: [refresh_token]
       properties:
         refresh_token: { type: string }
+
+    Category:
+      type: object
+      required: [id, name, slug, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        parent_id: { type: string, format: uuid, nullable: true }
+        name: { type: string }
+        slug: { type: string }
+        created_at: { type: string, format: date-time }
+
+    CategoryRequest:
+      type: object
+      required: [name, slug]
+      properties:
+        parent_id: { type: string, format: uuid, nullable: true }
+        name: { type: string }
+        slug: { type: string }
+
+    Product:
+      type: object
+      required: [id, category_id, sku, name, price, stock, active, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        category_id: { type: string, format: uuid }
+        sku: { type: string }
+        name: { type: string }
+        brand: { type: string }
+        description: { type: string }
+        price: { type: number }
+        stock: { type: integer }
+        image_urls:
+          type: array
+          items: { type: string }
+        attrs:
+          type: object
+          additionalProperties: true
+        active: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    ProductRequest:
+      type: object
+      required: [category_id, sku, name, price]
+      properties:
+        category_id: { type: string, format: uuid }
+        sku: { type: string }
+        name: { type: string }
+        brand: { type: string }
+        description: { type: string }
+        price: { type: number, minimum: 0 }
+        stock: { type: integer, minimum: 0 }
+        image_urls:
+          type: array
+          items: { type: string }
+        attrs:
+          type: object
+          additionalProperties: true
+        active: { type: boolean }
 
   responses:
     BadRequest:
