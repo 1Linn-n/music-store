@@ -37,4 +37,28 @@ export const catalogApi = {
   async deleteProduct(id: string): Promise<void> {
     await api.delete(`/api/v1/products/${id}`)
   },
+  async uploadImage(id: string, file: File): Promise<{ url: string; urls: string[] }> {
+    const form = new FormData()
+    form.append('photo', file)
+    const { data } = await api.post<{ url: string; urls: string[] }>(
+      `/api/v1/admin/products/${id}/images`,
+      form,
+      { headers: { 'Content-Type': 'multipart/form-data' } },
+    )
+    return data
+  },
+  async reorderImages(id: string, urls: string[]): Promise<{ urls: string[] }> {
+    const { data } = await api.put<{ urls: string[] }>(
+      `/api/v1/admin/products/${id}/images`,
+      { urls },
+    )
+    return data
+  },
+  async deleteImage(id: string, url: string): Promise<{ urls: string[] }> {
+    const { data } = await api.delete<{ urls: string[] }>(
+      `/api/v1/admin/products/${id}/images`,
+      { data: { url } },
+    )
+    return data
+  },
 }

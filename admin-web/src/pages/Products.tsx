@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { catalogApi } from '../api/catalog'
 
 export function Products() {
@@ -63,7 +64,9 @@ export function Products() {
               {productsQ.data.items.map((p) => (
                 <tr key={p.id}>
                   <td><code>{p.sku}</code></td>
-                  <td>{p.name}</td>
+                  <td>
+                    <Link to={`/products/${p.id}`}>{p.name}</Link>
+                  </td>
                   <td>{p.brand}</td>
                   <td>{p.price.toLocaleString('ru-RU')} ₽</td>
                   <td>{p.stock}</td>

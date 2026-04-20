@@ -4,6 +4,7 @@ import { Dashboard } from './pages/Dashboard'
 import { Login } from './pages/Login'
 import { OrderDetail } from './pages/OrderDetail'
 import { Orders } from './pages/Orders'
+import { ProductEdit } from './pages/ProductEdit'
 import { Products } from './pages/Products'
 import { Reviews } from './pages/Reviews'
 import { useAuthStore } from './store/auth'
@@ -29,6 +30,16 @@ export default function App() {
           <ProtectedRoute>
             <AdminLayout>
               <Products />
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/products/:id"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <ProductEdit />
             </AdminLayout>
           </ProtectedRoute>
         }
