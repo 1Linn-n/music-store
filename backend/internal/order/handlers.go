@@ -13,11 +13,12 @@ import (
 
 type Handlers struct {
 	repo *Repository
+	svc  *Service
 	jwt  *auth.JWTManager
 }
 
-func NewHandlers(repo *Repository, jwt *auth.JWTManager) *Handlers {
-	return &Handlers{repo: repo, jwt: jwt}
+func NewHandlers(repo *Repository, svc *Service, jwt *auth.JWTManager) *Handlers {
+	return &Handlers{repo: repo, svc: svc, jwt: jwt}
 }
 
 func (h *Handlers) Register(r *gin.Engine) {
@@ -58,7 +59,7 @@ func (h *Handlers) create(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	o, err := h.repo.CreateFromCart(c.Request.Context(), uid, CreateInput{
+	o, err := h.svc.CreateFromCart(c.Request.Context(), uid, CreateInput{
 		DeliveryMethod:  req.DeliveryMethod,
 		DeliveryAddress: req.DeliveryAddress,
 		CustomerName:    req.CustomerName,
@@ -115,7 +116,7 @@ func (h *Handlers) cancel(c *gin.Context) {
 		writeOrderError(c, err)
 		return
 	}
-	o, err := h.repo.UpdateStatus(c.Request.Context(), id, StatusCancelled, &uid, "cancelled by customer")
+	o, err := h.svc.UpdateStatus(c.Request.Context(), id, StatusCancelled, &uid, "cancelled by customer")
 	if err != nil {
 		writeOrderError(c, err)
 		return
@@ -179,7 +180,7 @@ func (h *Handlers) updateStatus(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	o, err := h.repo.UpdateStatus(c.Request.Context(), id, req.Status, &actor, req.Note)
+	o, err := h.svc.UpdateStatus(c.Request.Context(), id, req.Status, &actor, req.Note)
 	if err != nil {
 		writeOrderError(c, err)
 		return

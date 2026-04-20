@@ -12,6 +12,7 @@ import (
 	"github.com/musicstore/backend/internal/database"
 	"github.com/musicstore/backend/internal/httpserver"
 	"github.com/musicstore/backend/internal/logger"
+	"github.com/musicstore/backend/internal/notifier"
 	"github.com/musicstore/backend/internal/order"
 	"github.com/musicstore/backend/internal/payment"
 	"github.com/rs/zerolog/log"
@@ -37,6 +38,7 @@ func main() {
 
 	repo := payment.NewRepository(pool)
 	ordersRepo := order.NewRepository(pool)
+	ordersSvc := order.NewService(ordersRepo, notifier.New(cfg.FCMMockURL))
 
 	ykBaseURL := os.Getenv("YOOKASSA_BASE_URL")
 	if ykBaseURL == "" {
@@ -48,7 +50,7 @@ func main() {
 		os.Getenv("YOOKASSA_SECRET_KEY"),
 	)
 
-	svc := payment.NewService(repo, yk, ordersRepo)
+	svc := payment.NewService(repo, yk, ordersSvc)
 	jwt := auth.NewJWTManager(cfg.JWTSecret, cfg.JWTAccessTTL, cfg.JWTRefreshTTL, serviceName)
 	handlers := payment.NewHandlers(svc, jwt)
 

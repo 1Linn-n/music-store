@@ -18,10 +18,10 @@ var ErrOrderNotPayable = errors.New("order is not in payable state")
 type Service struct {
 	repo       *Repository
 	yk         *YooKassaClient
-	orders     *order.Repository
+	orders     *order.Service
 }
 
-func NewService(repo *Repository, yk *YooKassaClient, orders *order.Repository) *Service {
+func NewService(repo *Repository, yk *YooKassaClient, orders *order.Service) *Service {
 	return &Service{repo: repo, yk: yk, orders: orders}
 }
 

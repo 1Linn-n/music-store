@@ -24,9 +24,14 @@ type Config struct {
 	ElasticsearchURL string
 	RabbitMQURL      string
 
-	MinioEndpoint  string
-	MinioAccessKey string
-	MinioSecretKey string
+	MinioEndpoint     string
+	MinioAccessKey    string
+	MinioSecretKey    string
+	MinioUseSSL       bool
+	MinioPublicURL    string
+	ReviewPhotoBucket string
+
+	FCMMockURL string
 
 	JWTSecret          string
 	JWTAccessTTL       time.Duration
@@ -55,6 +60,10 @@ func Load(service string) (*Config, error) {
 		MinioEndpoint:    getEnv("MINIO_ENDPOINT", ""),
 		MinioAccessKey:   getEnv("MINIO_ACCESS_KEY", ""),
 		MinioSecretKey:   getEnv("MINIO_SECRET_KEY", ""),
+		MinioUseSSL:       getEnv("MINIO_USE_SSL", "false") == "true",
+		MinioPublicURL:    getEnv("MINIO_PUBLIC_URL", ""),
+		ReviewPhotoBucket: getEnv("REVIEW_PHOTO_BUCKET", "review-photos"),
+		FCMMockURL:        getEnv("FCM_MOCK_URL", ""),
 		JWTSecret:        getEnv("JWT_SECRET", "dev-secret-change-me"),
 		JWTAccessTTL:     getDuration("JWT_ACCESS_TTL", 15*time.Minute),
 		JWTRefreshTTL:    getDuration("JWT_REFRESH_TTL", 30*24*time.Hour),

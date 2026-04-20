@@ -13,6 +13,7 @@ import (
 	"github.com/musicstore/backend/internal/database"
 	"github.com/musicstore/backend/internal/httpserver"
 	"github.com/musicstore/backend/internal/logger"
+	"github.com/musicstore/backend/internal/notifier"
 	"github.com/musicstore/backend/internal/order"
 	"github.com/rs/zerolog/log"
 )
@@ -36,8 +37,10 @@ func main() {
 	defer pool.Close()
 
 	repo := order.NewRepository(pool)
+	fcm := notifier.New(cfg.FCMMockURL)
+	svc := order.NewService(repo, fcm)
 	jwt := auth.NewJWTManager(cfg.JWTSecret, cfg.JWTAccessTTL, cfg.JWTRefreshTTL, serviceName)
-	handlers := order.NewHandlers(repo, jwt)
+	handlers := order.NewHandlers(repo, svc, jwt)
 
 	r := httpserver.New(serviceName)
 	handlers.Register(r)
