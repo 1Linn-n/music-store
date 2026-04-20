@@ -1,0 +1,74 @@
+openapi: 3.0.3
+info:
+  title: MusicStore API
+  description: |
+    Единая OpenAPI-спецификация всех микросервисов MusicStore.
+    На этапе 0 описаны только инфраструктурные endpoints.
+    Функциональные endpoints (auth, catalog, cart и т.д.) добавляются по мере реализации.
+  version: 0.1.0
+  contact:
+    name: Стяжкин Р.О., Ярыгин М.Р.
+
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local dev via NGINX gateway
+
+tags:
+  - name: health
+    description: Health-проверки сервисов
+
+paths:
+  /healthz:
+    get:
+      tags: [health]
+      summary: Liveness probe
+      operationId: healthz
+      responses:
+        "200":
+          description: Сервис работает
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /readyz:
+    get:
+      tags: [health]
+      summary: Readiness probe
+      operationId: readyz
+      responses:
+        "200":
+          description: Сервис готов принимать запросы
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status, service]
+      properties:
+        status:
+          type: string
+          example: ok
+        service:
+          type: string
+          example: auth-service
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: invalid_credentials
+        message:
+          type: string
+          example: Email или пароль неверны
+        details:
+          type: object
+          additionalProperties: true
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+security:
+  - bearerAuth: []

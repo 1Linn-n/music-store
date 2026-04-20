@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Go)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache-dependency-path: backend/go.sum
+
+      - name: Verify go.mod
+        run: go mod tidy && git diff --exit-code go.mod go.sum || (echo "go.mod is out of date" && exit 1)
+
+      - name: Build
+        run: |
+          for svc in auth-service catalog-service; do
+            go build -o /dev/null ./cmd/$svc
+          done
+
+      - name: Test
+        run: go test ./... -cover
+
+      - name: Lint
+        uses: golangci/golangci-lint-action@v6
+        with:
+          version: v1.59.1
+          working-directory: backend
+
+  admin-web:
+    name: Admin Web (React/TS)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin-web
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: admin-web/package.json
+
+      - run: npm install --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+
+  mobile:
+    name: Mobile (KMM / Android)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: ktlint
+        run: ./gradlew ktlintCheck
+        continue-on-error: true # на этапе 0 нет Gradle wrapper, не валим CI
+
+      - name: Assemble Android debug
+        run: ./gradlew :androidApp:assembleDebug
+        continue-on-error: true
+
+  docker-build:
+    name: Docker images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build auth-service image
+        run: docker build -t musicstore/auth-service:ci --build-arg SERVICE=auth-service backend/
+
+      - name: Build catalog-service image
+        run: docker build -t musicstore/catalog-service:ci --build-arg SERVICE=catalog-service backend/
+
+      - name: Build admin-web image
+        run: docker build -t musicstore/admin-web:ci admin-web/
