@@ -1,11 +1,17 @@
 package com.musicstore.shared
 
 import com.musicstore.shared.api.AuthApi
+import com.musicstore.shared.api.CartApi
 import com.musicstore.shared.api.CatalogApi
 import com.musicstore.shared.api.HttpClientFactory
+import com.musicstore.shared.api.OrderApi
+import com.musicstore.shared.api.PaymentApi
 import com.musicstore.shared.auth.AuthSession
 import com.musicstore.shared.repository.AuthRepository
+import com.musicstore.shared.repository.CartRepository
 import com.musicstore.shared.repository.CatalogRepository
+import com.musicstore.shared.repository.OrderRepository
+import com.musicstore.shared.repository.PaymentRepository
 import com.musicstore.shared.storage.IosTokenStorage
 
 /**
@@ -21,9 +27,9 @@ class IosDependencies(baseUrl: String) {
         tokenProvider = { session.currentAccessToken() },
     )
 
-    private val authApi = AuthApi(client)
-    private val catalogApi = CatalogApi(client)
-
-    val authRepository = AuthRepository(authApi, session)
-    val catalogRepository = CatalogRepository(catalogApi)
+    val authRepository = AuthRepository(AuthApi(client), session)
+    val catalogRepository = CatalogRepository(CatalogApi(client))
+    val cartRepository = CartRepository(CartApi(client))
+    val orderRepository = OrderRepository(OrderApi(client))
+    val paymentRepository = PaymentRepository(PaymentApi(client))
 }

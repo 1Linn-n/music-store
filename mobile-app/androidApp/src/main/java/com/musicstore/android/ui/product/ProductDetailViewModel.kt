@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.musicstore.shared.api.ApiException
 import com.musicstore.shared.model.Product
+import com.musicstore.shared.repository.CartRepository
 import com.musicstore.shared.repository.CatalogRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,10 +16,13 @@ data class ProductDetailUiState(
     val product: Product? = null,
     val loading: Boolean = true,
     val error: String? = null,
+    val adding: Boolean = false,
+    val addedMessage: String? = null,
 )
 
 class ProductDetailViewModel(
     private val catalogRepo: CatalogRepository,
+    private val cartRepo: CartRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ProductDetailUiState())
     val state: StateFlow<ProductDetailUiState> = _state.asStateFlow()
@@ -35,5 +39,24 @@ class ProductDetailViewModel(
                 _state.update { it.copy(loading = false, error = "Сеть недоступна") }
             }
         }
+    }
+
+    fun addToCart() {
+        val product = _state.value.product ?: return
+        _state.update { it.copy(adding = true, addedMessage = null, error = null) }
+        viewModelScope.launch {
+            try {
+                cartRepo.add(product.id, qty = 1)
+                _state.update { it.copy(adding = false, addedMessage = "Добавлено в корзину") }
+            } catch (e: ApiException) {
+                _state.update { it.copy(adding = false, error = e.message ?: "Не удалось добавить") }
+            } catch (e: Exception) {
+                _state.update { it.copy(adding = false, error = "Сеть недоступна") }
+            }
+        }
+    }
+
+    fun dismissMessage() {
+        _state.update { it.copy(addedMessage = null, error = null) }
     }
 }

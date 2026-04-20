@@ -1,11 +1,17 @@
 package com.musicstore.shared.di
 
 import com.musicstore.shared.api.AuthApi
+import com.musicstore.shared.api.CartApi
 import com.musicstore.shared.api.CatalogApi
 import com.musicstore.shared.api.HttpClientFactory
+import com.musicstore.shared.api.OrderApi
+import com.musicstore.shared.api.PaymentApi
 import com.musicstore.shared.auth.AuthSession
 import com.musicstore.shared.repository.AuthRepository
+import com.musicstore.shared.repository.CartRepository
 import com.musicstore.shared.repository.CatalogRepository
+import com.musicstore.shared.repository.OrderRepository
+import com.musicstore.shared.repository.PaymentRepository
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
@@ -28,7 +34,13 @@ object SharedModule {
         }
         single { AuthApi(client = get()) }
         single { CatalogApi(client = get()) }
+        single { CartApi(client = get()) }
+        single { OrderApi(client = get()) }
+        single { PaymentApi(client = get()) }
         single { AuthRepository(api = get(), session = get()) }
         single { CatalogRepository(api = get()) }
+        single { CartRepository(api = get()) }
+        single { OrderRepository(api = get()) }
+        single { PaymentRepository(api = get()) }
     }
 }

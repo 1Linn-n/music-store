@@ -98,11 +98,20 @@ fun ProductDetailScreen(
                     }
                     Spacer(Modifier.height(12.dp))
                     Button(
-                        onClick = { /* Добавление в корзину — этап 2 */ },
-                        enabled = p.stock > 0,
+                        onClick = { viewModel.addToCart() },
+                        enabled = p.stock > 0 && !state.adding,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(if (p.stock > 0) "В корзину" else "Нет в наличии")
+                        Text(
+                            when {
+                                state.adding -> "Добавляем…"
+                                p.stock <= 0 -> "Нет в наличии"
+                                else -> "В корзину"
+                            },
+                        )
+                    }
+                    state.addedMessage?.let {
+                        Text(it, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
