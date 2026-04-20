@@ -86,6 +86,25 @@ services:
       retries: 5
     networks: [msnet]
 
+  minio-init:
+    image: minio/mc:latest
+    container_name: ms-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD;
+      mc mb --ignore-existing local/review-photos;
+      mc anonymous set download local/review-photos;
+      echo 'minio bucket review-photos ready';
+      "
+    networks: [msnet]
+    restart: "no"
+
   prometheus:
     image: prom/prometheus:v2.51.0
     container_name: ms-prometheus
@@ -125,6 +144,8 @@ services:
       - cart-service
       - order-service
       - payment-service
+      - review-service
+      - notification-service
     networks: [msnet]
 
   # ------------------ BACKEND-СЕРВИСЫ ------------------
@@ -214,6 +235,7 @@ services:
       PORT: "8004"
       DATABASE_URL: postgres://musicstore:musicstore@postgres:5432/musicstore?sslmode=disable
       JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
+      FCM_MOCK_URL: http://fcm-mock:8091
       LOG_LEVEL: debug
     depends_on:
       postgres:
@@ -236,6 +258,7 @@ services:
       YOOKASSA_BASE_URL: http://yookassa-mock:8090
       YOOKASSA_SHOP_ID: ""
       YOOKASSA_SECRET_KEY: ""
+      FCM_MOCK_URL: http://fcm-mock:8091
       LOG_LEVEL: debug
     depends_on:
       postgres:
@@ -244,6 +267,73 @@ services:
         condition: service_started
     ports:
       - "8005:8005"
+    networks: [msnet]
+
+  review-service:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        SERVICE: review-service
+    container_name: ms-review
+    environment:
+      PORT: "8006"
+      DATABASE_URL: postgres://musicstore:musicstore@postgres:5432/musicstore?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      MINIO_USE_SSL: "false"
+      MINIO_PUBLIC_URL: ${MINIO_PUBLIC_URL:-http://localhost:9000}
+      REVIEW_PHOTO_BUCKET: review-photos
+      FCM_MOCK_URL: http://fcm-mock:8091
+      LOG_LEVEL: debug
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    ports:
+      - "8006:8006"
+    networks: [msnet]
+
+  notification-service:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        SERVICE: notification-service
+    container_name: ms-notification
+    environment:
+      PORT: "8007"
+      DATABASE_URL: postgres://musicstore:musicstore@postgres:5432/musicstore?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
+      LOG_LEVEL: debug
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8007:8007"
+    networks: [msnet]
+
+  fcm-mock:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        SERVICE: fcm-mock
+    container_name: ms-fcm-mock
+    environment:
+      PORT: "8091"
+      DATABASE_URL: postgres://musicstore:musicstore@postgres:5432/musicstore?sslmode=disable
+      NOTIFICATION_INTERNAL_URL: http://notification-service:8007/internal/notifications
+    depends_on:
+      notification-service:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8091:8091"
     networks: [msnet]
 
   # ------------------ ADMIN WEB ------------------
